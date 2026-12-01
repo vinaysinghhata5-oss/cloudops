@@ -46,5 +46,12 @@ class Settings:
     max_question_chars: int = 2000
     rate_limit_per_hour: int = field(default_factory=lambda: int(os.environ.get("CLOUDOPS_RATE_PER_HOUR", "20")))
 
+    # Alert auto-investigation (Alertmanager webhook -> investigate -> post to Slack).
+    http_port: int = field(default_factory=lambda: int(os.environ.get("HTTP_PORT", "8080")))
+    alert_webhook_token: str = field(default_factory=lambda: os.environ.get("ALERT_WEBHOOK_TOKEN", ""))
+    alert_channel: str = field(default_factory=lambda: os.environ.get("ALERT_CHANNEL", "infra"))  # name or ID
+    alert_max_per_hour: int = field(default_factory=lambda: int(os.environ.get("ALERT_MAX_PER_HOUR", "4")))
+    alert_dedupe_seconds: int = field(default_factory=lambda: int(os.environ.get("ALERT_DEDUPE_SECONDS", "14400")))
+
 
 settings = Settings()
