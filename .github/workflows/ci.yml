@@ -45,8 +45,11 @@ jobs:
         run: ruff check src tests && ruff format --check src tests
       - name: pytest (guardrails + agent lock-down contract)
         run: pytest -q
-      - name: Dependency audit
-        run: pip install pip-audit && pip-audit --strict --skip-editable
+      - name: Dependency audit (known CVEs in every installed dependency)
+        run: |
+          pip install pip-audit
+          pip freeze --exclude-editable > /tmp/requirements.txt
+          pip-audit --strict -r /tmp/requirements.txt
 
   lint-dockerfile:
     runs-on: ubuntu-latest
