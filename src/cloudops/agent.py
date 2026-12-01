@@ -18,6 +18,7 @@ from claude_agent_sdk import (
     query,
 )
 
+from . import metrics
 from .config import settings
 from .guardrails import redact
 from .tools import SERVER_NAME, TOOL_NAMES, build_server
@@ -57,6 +58,7 @@ async def _audit_hook(input_data: dict[str, Any], tool_use_id: str | None, conte
     """PreToolUse: log every call; deny anything outside the allow-list (defence in depth)."""
     name = input_data.get("tool_name", "")
     allowed = name in TOOL_NAMES
+    metrics.TOOL_CALLS.labels(tool=name.removeprefix(f"mcp__{SERVER_NAME}__")[:64], allowed=str(allowed).lower()).inc()
     log.info(
         json.dumps(
             {
@@ -94,11 +96,12 @@ def build_options(workdir: str) -> ClaudeAgentOptions:
     )
 
 
-async def ask(question: str, requester: str) -> str:
+async def ask(question: str, requester: str, source: str = "slack") -> str:
     """Run one investigation and return the final answer text (already redacted)."""
     started = time.monotonic()
     answer, tools_used = "", []
     result: ResultMessage | None = None
+    outcome = "answered"
     with tempfile.TemporaryDirectory(prefix="cloudops-") as workdir:
 
         async def run() -> None:
@@ -115,20 +118,29 @@ async def ask(question: str, requester: str) -> str:
         try:
             await asyncio.wait_for(run(), timeout=settings.timeout_s)
         except TimeoutError:
+            outcome = "timeout"
             answer = answer or f"I ran out of time ({settings.timeout_s}s). Try a narrower question."
         except Exception as e:  # SDK raises after an error result (max turns etc.)
             log.exception("agent run failed")
+            outcome = "error"
             if result is not None and result.subtype == "error_max_turns":
                 answer = answer or "I hit my step limit before finishing. Try a narrower question."
             else:
                 answer = answer or f"Something went wrong on my side ({type(e).__name__})."
 
+    elapsed = time.monotonic() - started
+    metrics.QUESTIONS.labels(source=source, outcome=outcome).inc()
+    metrics.ANSWER_SECONDS.labels(source=source).observe(elapsed)
+    if result is not None:
+        metrics.TURNS.observe(result.num_turns or 0)
+        metrics.COST_USD.labels(source=source).inc(result.total_cost_usd or 0.0)
     log.info(
         json.dumps(
             {
                 "event": "answer",
+                "source": source,
                 "requester": requester,
-                "seconds": round(time.monotonic() - started, 1),
+                "seconds": round(elapsed, 1),
                 "tools": tools_used,
                 "turns": getattr(result, "num_turns", None),
                 "cost_usd_estimate": getattr(result, "total_cost_usd", None),
