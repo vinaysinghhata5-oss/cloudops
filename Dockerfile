@@ -12,7 +12,11 @@ ARG APP_VERSION=dev
 LABEL org.opencontainers.image.title="cloudops" org.opencontainers.image.version="${APP_VERSION}"
 # Non-root, numeric UID (Pod Security "restricted"); HOME is an emptyDir at runtime
 # because the root filesystem is read-only and the Agent SDK keeps state in ~/.claude.
-RUN useradd --uid 10001 --create-home --home-dir /home/app app
+# Patch base-image packages Trivy flags as fixable HIGH/CRITICAL (pinned, so builds are reproducible).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libzstd1=1.5.7+dfsg-1+deb13u1 \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --uid 10001 --create-home --home-dir /home/app app
 COPY --from=build /venv /venv
 ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/home/app APP_VERSION=${APP_VERSION}
 USER 10001
