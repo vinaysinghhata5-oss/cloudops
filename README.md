@@ -60,7 +60,7 @@ It never changes anything. When a fix needs an action, it suggests the command o
 
 | What | Where |
 |---|---|
-| Code, tests, image build | this repo → `docker.io/vinay9838/cloudops:sha-<commit>` |
+| Code, tests, image build | this repo → `ghcr.io/vinaysinghhata5-oss/cloudops:sha-<commit>` (pushed with the run's `GITHUB_TOKEN`) |
 | Deployment, ServiceAccount, NetworkPolicy, config | `ecommerce-gitops/apps/cloudops` (Argo CD app `cloudops`, project `platform-tools`) |
 | Namespace, ClusterRole, IAM role, Pod Identity, `cloudops-secrets` | `eks-production-platform/terraform/addons/cloudops.tf` |
 
@@ -76,7 +76,7 @@ Set as GitHub secrets on `eks-production-platform` (Terraform writes them to `cl
 
 Slack app: Socket Mode on; bot scopes `app_mentions:read`, `chat:write`; event subscription `app_mention`.
 
-CI on this repo needs `DOCKERHUB_TOKEN` and `GITOPS_DEPLOY_KEY` (write deploy key on `ecommerce-gitops`).
+CI on this repo needs only `GITOPS_DEPLOY_KEY` (write deploy key on `ecommerce-gitops`); images go to GHCR with the built-in token.
 
 ## Local development
 
